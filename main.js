@@ -38,7 +38,7 @@ function frame(now) {
     const go = tap && !s.flying; tap = false; if (go) taps.push(s.t); s.step(go); if (s.news) news(); if (s.over) { finish(); break; }
     if (!s.flying && s.sink > 0.12) { beep -= DT; if (beep <= 0) { beep = 0.42 - s.sink * 0.3; sound.warn(s.sink); } } else beep = 0;
   }
-  document.body.classList.toggle('danger', mode === 'play' && !s.flying && s.sink > 0.45);
+  sound.sink(mode === 'over' ? 0.6 : mode === 'play' && !s.flying ? Math.min(1, s.sink) : 0); document.body.classList.toggle('danger', mode === 'play' && !s.flying && s.sink > 0.45);
   world?.draw(s, dt, mode, s.reached < 5 ? 1 : s.reached < 12 ? 1 - (s.reached - 4) / 9 : 0); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -47,5 +47,5 @@ const press = (e) => { if (mode === 'play' && performance.now() > ready) { e.pre
 canvas.addEventListener('pointerdown', press); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (e.code === 'Space' && mode === 'play') { if (e.repeat) e.preventDefault(); else press(e); } });
 $('go').addEventListener('click', start);
-$('sound').addEventListener('click', (e) => { sound.mute(!sound.isMuted()); e.currentTarget.textContent = sound.isMuted() ? 'Sound off' : 'Sound on'; e.currentTarget.blur(); });
+$('sound').addEventListener('click', (e) => { sound.mute(!sound.isMuted()); e.currentTarget.textContent = sound.isMuted() ? 'Sound off' : 'Sound on'; e.currentTarget.blur(); }); if (sound.isMuted()) $('sound').textContent = 'Sound off';
 window.__game = { get s() { return s; }, get mode() { return mode; }, tap: () => { tap = true; }, world };
