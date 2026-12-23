@@ -40,9 +40,12 @@ function rocket() {
   const W = '#f7f3ea', R = '#e8483f', D = '#26304f', parts = [
     loft([[-0.5, 0, 0, 0.1, 0.1, D], [-0.44, 0, 0, 0.17, 0.17, D], [-0.4, 0, 0, 0.2, 0.2, W], [-0.1, 0, 0, 0.25, 0.25, W], [0.2, 0, 0, 0.22, 0.22, W], [0.21, 0, 0, 0.22, 0.22, R], [0.48, 0, 0, 0.1, 0.1, R], [0.6, 0, 0, 0.015, 0.015, R]], 12),
     ...[0, 1, 2].map((i) => tint(new ConeGeometry(0.17, 0.5, 4).rotateY(Math.PI / 4).scale(1, 1, 0.18), R).rotateZ(Math.PI / 2 - 0.45).translate(-0.4, 0.24, 0).rotateX((i * Math.PI * 2) / 3)),
-    tint(new CylinderGeometry(0.085, 0.085, 0.04, 14), '#ffcf5a').translate(0.02, 0.243, 0), tint(new CylinderGeometry(0.06, 0.06, 0.05, 14), '#58c7ff').translate(0.02, 0.248, 0),
+    tint(new CylinderGeometry(0.17, 0.2, 0.06, 14), '#26304f').translate(0.02, 0.2, 0),
   ].map((g) => { const f = g.index ? g.toNonIndexed() : g; f.deleteAttribute('uv'); f.computeVertexNormals(); return f; });
-  const g = joint(0, 0, 0, mesh(mergeGeometries(parts), PAINT, false)); g.scale.setScalar(1.15); return g;
+  // the pilot, under a glass dome
+  const FUR = '#f5782a', flat = (g) => { const f = g.index ? g.toNonIndexed() : g; f.deleteAttribute('uv'); f.computeVertexNormals(); return f; }, ball = (r, c, x, y, z) => flat(tint(new IcosahedronGeometry(r, 1), c).translate(x, y, z));
+  parts.push(ball(0.15, FUR, 0.02, 0.33, 0), ball(0.07, '#fff1dc', 0.12, 0.3, 0.05), ball(0.07, '#fff1dc', 0.12, 0.3, -0.05), flat(tint(new ConeGeometry(0.055, 0.14, 6), '#fff1dc').rotateZ(-Math.PI / 2).translate(0.2, 0.31, 0)), ball(0.028, '#24161c', 0.27, 0.315, 0), ...[1, -1].flatMap((k) => [flat(tint(new ConeGeometry(0.062, 0.17, 5), FUR).rotateX(k * 0.45).translate(-0.02, 0.49, k * 0.1)), flat(tint(new ConeGeometry(0.032, 0.08, 5), '#43262b').rotateX(k * 0.45).translate(-0.02, 0.54, k * 0.124)), ball(0.022, '#24161c', 0.14, 0.38, k * 0.07)]));
+  const g = joint(0, 0, 0, mesh(mergeGeometries(parts), PAINT, false)), dome = new Mesh(new SphereGeometry(0.3, 20, 14), new MeshBasicMaterial({ color: '#bfeaff', transparent: true, opacity: 0.2, depthWrite: false })), rim = new Mesh(new TorusGeometry(0.2, 0.03, 6, 22).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: '#ffcf5a' })); dome.position.set(0.03, 0.36, 0); rim.position.set(0.02, 0.215, 0); g.add(dome, rim); g.scale.setScalar(1.25); return g;
 }
 
 export function makeScene(canvas) {
@@ -96,8 +99,8 @@ export function makeScene(canvas) {
         const mine = i === s.at && !s.flying, sink = mine ? s.sink || 0 : 0, colour = mine ? (sink > 0.05 ? '#ff7a4d' : '#8dffce') : i > s.at ? '#ffe08a' : '#6f7dc0', k = mine ? 0.75 + Math.sin(now * (4 + sink * 16)) * 0.2 : i === s.at + 1 ? 0.75 : i > s.at ? 0.38 : 0.12;
         w.ring.material.uniforms.k.value = k; w.ring.material.uniforms.tint.value.set(colour); w.ring.material.uniforms.size.value = size * 0.011; w.ring.material.uniforms.r.value = mine ? s.dist : p.ring; w.ring.rotation.y = now * 0.12 * (i % 2 ? 1 : -1); w.band.material.color.set(colour); w.band.material.opacity = mine ? 0.12 : k * 0.5;
       }
-      const pos = at(s.x, s.y), way = Math.atan2(s.vy, s.vx); if (sank != null) { sank += dt; ship.scale.setScalar(Math.max(0.01, 1.15 * (1 - sank / 1.6))); } else ship.scale.setScalar(1.15);
-      ship.visible = !hidden; ship.position.copy(pos); ship.rotation.set(0, way, 0); ship.rotateX(s.flying ? now * 5 : s.dir * -0.5 + Math.sin(now * 2) * 0.1);
+      const pos = at(s.x, s.y), way = Math.atan2(s.vy, s.vx); if (sank != null) { sank += dt; ship.scale.setScalar(Math.max(0.01, 1.25 * (1 - sank / 1.6))); } else ship.scale.setScalar(1.25);
+      ship.visible = !hidden; ship.position.copy(pos); ship.rotation.set(0, way, 0); ship.rotateX(s.flying ? Math.sin(now * 4) * 0.3 : s.dir * -0.5 + Math.sin(now * 2) * 0.1);
       const push = s.flying ? 1 : 0.32; flame.scale.set(1, push * (0.85 + Math.random() * 0.4), 1);
       if (!hidden && mode !== 'over') { tail.set(-s.vx * 1.6, 0, s.vy * 1.6); for (let i = 0; i < (s.flying ? 3 : 1); i++) { away.copy(tail).multiplyScalar(0.3 + Math.random() * 0.5).add(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.5)); glow.add(pos.clone().add(new Vector3(-s.vx * 0.6, 0, s.vy * 0.6)), away, s.flying ? '#7fd8ff' : '#ffab5e', s.flying ? 0.75 : 0.4, s.flying ? 0.34 : 0.17); } }
       aim.visible = help > 0 && !s.flying && mode === 'play'; if (aim.visible) { const a = aim.geometry.attributes.position; for (let i = 0; i < AIM; i++) { const d = 0.9 + i * 0.36; a.setXYZ(i, s.x + s.vx * d, 0, -(s.y + s.vy * d)); } a.needsUpdate = true; aim.material.uniforms.k.value = help; }
