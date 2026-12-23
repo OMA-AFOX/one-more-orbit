@@ -1,54 +1,82 @@
-// Opt-in. Only the player's initials, score and pseudonymous device key are submitted.
-export function arcade(game){
- const daily=game==='before-or-after',host=document.createElement('div')
- document.body.append(host)
- const root=host.attachShadow({mode:'open'})
- root.innerHTML=`<style>
- :host{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:12px;z-index:9999;font:15px system-ui;color:#fff}button,input{font:600 15px system-ui;border:1px solid #ffffff33;border-radius:14px;background:#142237;color:white;padding:10px 13px;cursor:pointer}dialog{font:15px system-ui;background:#101c30;color:white;max-width:85vw;width:320px;border:1px solid #425670;border-radius:20px;padding:19px}dialog::backdrop{background:#050f20aa}h2{margin:6px 0 16px}#close{float:right}button[aria-pressed=true],#send{background:#a2f4de;color:#102235}input{width:54px;text-transform:uppercase}form{margin:14px 0}ol{padding:0;list-style:none;max-height:36vh;overflow:auto}li{padding:7px;border-bottom:1px solid #ffffff1a;font:16px monospace;white-space:pre}b{float:right}.you{color:#a2f4de}small{color:#bbcfdf;display:block;margin-top:6px}#open{box-shadow:0 3px 12px #0003}#open[hidden]{display:none}</style>
- <button id="open">🏆 Scores</button><dialog><button id="close" aria-label="Close">×</button><h2>High scores</h2><button id="a">${daily?'Today':'All time'}</button> <button id="b">${daily?'Best streak':'This week'}</button>
- <form hidden><p id="result"></p><input aria-label="Three initials" required pattern="[A-Za-z]{3}" maxlength="3" placeholder="FOX"> <button id="send">Post score</button><small>Your initials and score will be public.</small></form><p id="msg" role="status"></p><ol></ol><div id="mine"></div></dialog>`
- const q=s=>root.querySelector(s),dialog=q('dialog'),btn=q('#open'),form=q('form')
- let key=crypto.randomUUID(),period='',last,version=0
- try{key=localStorage.arcadeKey||key;localStorage.arcadeKey=key;q('input').value=localStorage.arcadeName||''}catch{}
- let ticket,preparing
- const day=()=>Math.floor(Date.now()/864e5)
- const url='https://afox-arcade-scores.afoxx.chatgpt.site/'+game
- async function begin(){
-  if(preparing)return preparing
-  btn.hidden=true;last=null;ticket=null;form.hidden=true;btn.textContent='🏆 Scores'
-  preparing=(async()=>{
-   try{
-    const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,action:'begin'}),signal:AbortSignal.timeout(3500)})
-    if(res.ok){ticket=await res.json();return ticket.seed}
-   }catch{}
-   return Math.floor(Math.random()*4294967296)
-  })()
-  const seed=await preparing;preparing=null;return seed
- }
- async function load(post=false){
-  const id=++version
-  q('#msg').textContent='Loading…';q('ol').replaceChildren();q('#mine').textContent=''
-  q('#a').setAttribute('aria-pressed',!period);q('#b').setAttribute('aria-pressed',!!period)
-  try{
-   let initials=q('input').value.toUpperCase()
-   const res=await fetch('https://afox-arcade-scores.afoxx.chatgpt.site/'+game+'?period='+period+'&day='+(last?.day||day()),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(post?{key,initials,action:'finish',id:ticket.id,moves:last.moves}:{key}),signal:AbortSignal.timeout(8000)})
-   if(!res.ok)throw Error(res.status)
-   let {top,me}=await res.json()
-   if(id!==version)return
-   if(post){form.hidden=true;try{localStorage.arcadeName=initials}catch{}}
-   q('#msg').textContent=top.length?(post?'Score saved.':''):'No scores yet.'
-   let rank=0
-   top.forEach((x,i)=>{if(!i||x.points!==top[i-1].points)rank=i+1
-    const li=document.createElement('li'),b=document.createElement('b');li.textContent=String(rank).padStart(2,'0')+'   '+x.initials+(x.mine?'  You':'');b.textContent=x.points;li.append(b);if(x.mine)li.className='you';q('ol').append(li)})
-   if(me)q('#mine').textContent='Your best · #'+me.rank+' · '+me.points
-  }catch(e){if(id===version)q('#msg').textContent=e.message==='429'?'Try again in a minute.':['409','422'].includes(e.message)?'Could not verify this run, or already posted.':'Scores unavailable. You can still play.'}
- }
- btn.onclick=()=>{dialog.showModal();load()};q('#close').onclick=()=>dialog.close()
- q('#a').onclick=()=>{period='';load()};q('#b').onclick=()=>{period=daily?'streak':'week';load()}
- form.onsubmit=async e=>{e.preventDefault();q('#send').disabled=true;await load(true);q('#send').disabled=false}
+// The scoreboard button. The game never waits for it and works without it.
+// Nothing is sent until someone opens the scores or posts one. If a post can't get through, it's kept
+// on this device and sent the next time they're here. The server plays the run again to work out the score.
+const HOME = '__SCORES_URL__'; // filled in when the site is published
+const load = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+const NEXT = 'Couldn’t reach the scoreboard. Your score is safe on this device and will be posted next time you’re here.';
 
- return {begin,hide(){btn.hidden=true;dialog.close()},show(){btn.hidden=false;form.hidden=true;btn.textContent='🏆 Scores'},async end(points,moves){
-  if(preparing)await preparing
-  last={moves:moves.slice()};form.hidden=!ticket;btn.hidden=false;btn.textContent=ticket?'🏆 Post '+points+' · Scores':'🏆 Scores';q('#result').textContent='Your score · '+points;period=''
- }}
+async function call(path, body) {
+  const res = await fetch(HOME + path, { ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(9000) });
+  if (res.status >= 500 || res.status === 429) throw new Error('later');
+  return { ok: res.ok, ...(await res.json()) };
+}
+function me() { let k = load('arcade-id'); if (!k) { k = crypto.randomUUID(); save('arcade-id', k); } return k; }
+async function tag() { const k = load('arcade-id'); if (!k) return ''; const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)); return [...new Uint8Array(h)].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join(''); }
+
+let sending = null;
+/** Sends any scores that were waiting, oldest first */
+function flush() {
+  const others = (run) => load('arcade-waiting', []).filter((r) => r.id !== run.id);
+  return sending ??= (async () => {
+    for (let run; (run = load('arcade-waiting', [])[0]);) {
+      try { await call(`/scores/${run.game}`, run); save('arcade-waiting', others(run)); }
+      catch (e) { const tries = (run.tries ?? 0) + 1; save('arcade-waiting', tries < 10 ? [...others(run), { ...run, tries }] : others(run)); throw e; } // give up after ten visits
+    }
+  })().finally(() => { sending = null; });
+}
+
+export function arcade(game) {
+  const daily = game === 'before-or-after', live = HOME.startsWith('http');
+  let seed = 0, run = null, tab = 0;
+  const quiet = { begin: () => (seed = crypto.getRandomValues(new Uint32Array(1))[0]), hide() {}, show() {}, end() {} };
+  if (!live) return quiet; // running from its own repo, with no scoreboard
+  const host = document.createElement('div'); document.body.append(host); const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+    * { box-sizing: border-box; }
+    :host { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 50; font: 16px/1.45 system-ui, sans-serif; }
+    button, input { font: 600 16px system-ui, sans-serif; border: 0; border-radius: 8px; padding: 11px 16px; } button { cursor: pointer; background: #ffffffe8; color: #15182b; } button:focus-visible, input:focus-visible { outline: 3px solid #6aa5ff; outline-offset: 2px; }
+    #open { box-shadow: 0 2px 10px #0005; } #open.new { background: #ffd34d; } [hidden] { display: none !important; }
+    dialog { width: min(370px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; border: 0; border-radius: 12px; padding: 22px; background: #fff; color: #15182b; box-shadow: 0 20px 60px #0007; } dialog::backdrop { background: #070a18b0; }
+    header { display: flex; justify-content: space-between; align-items: center; } h2 { margin: 0; font-size: 25px; letter-spacing: -.02em; } #close { background: none; padding: 6px 10px; font-size: 22px; line-height: 1; }
+    form { background: #fff3c9; border-radius: 8px; padding: 15px; margin: 15px 0 2px; } form p { margin: 0 0 10px; font-weight: 600; } form div { display: flex; gap: 8px; } input { width: 92px; text-transform: uppercase; letter-spacing: .14em; background: #fff; box-shadow: inset 0 0 0 1.5px #15182b; } #send { background: #15182b; color: #fff; } small { display: block; margin-top: 9px; font-size: 14px; color: #56502f; }
+    nav { display: flex; gap: 6px; margin: 16px 0 6px; } nav button { background: #edf0f7; padding: 8px 13px; font-size: 15px; } nav [aria-pressed=true] { background: #15182b; color: #fff; }
+    ol { list-style: none; margin: 0; padding: 0; } li { display: grid; grid-template-columns: 34px 1fr auto; padding: 9px 8px; border-bottom: 1px solid #e8ebf3; font-variant-numeric: tabular-nums; } li span { color: #6a7086; } li b { letter-spacing: .08em; } .me { background: #e4f0ff; border-radius: 6px; } #msg { margin: 10px 0 0; color: #474d63; }
+  </style><button id="open">Scores</button><dialog aria-labelledby="t"><header><h2 id="t">High scores</h2><button id="close" aria-label="Close">×</button></header>
+  <form hidden><p id="mine"></p><div><input aria-label="Your three initials" required pattern="[A-Za-z]{3}" maxlength="3" autocomplete="off" placeholder="ABC"><button id="send">Post it</button></div><small>Your initials and score will be public.</small></form>
+  <nav><button id="a">${daily ? 'Today' : 'All time'}</button><button id="b">${daily ? 'Longest streaks' : 'This week'}</button></nav><ol></ol><p id="msg" role="status"></p></dialog>`;
+  const q = (s) => root.querySelector(s), btn = q('#open'), dialog = q('dialog'), form = q('form'), msg = q('#msg'); q('input').value = load('arcade-initials', '');
+  const offer = () => { form.hidden = !run; btn.classList.toggle('new', Boolean(run)); btn.textContent = run ? `Post your score: ${run.points}` : 'Scores'; if (run) q('#mine').textContent = `You scored ${run.points}`; };
+
+  let version = 0;
+  async function show(done = '') {
+    const v = ++version, day = run?.day ?? today(); q('#a').setAttribute('aria-pressed', tab === 0); q('#b').setAttribute('aria-pressed', tab === 1); msg.textContent = done || 'Loading…'; q('ol').replaceChildren();
+    try {
+      const { top } = await call(`/scores/${game}?${new URLSearchParams(daily ? (tab ? { by: 'streak', day } : { by: 'day', day }) : { by: tab ? 'week' : 'all' })}`), mine = await tag(); if (v !== version) return;
+      q('ol').replaceChildren(...top.map((x, i) => { const li = document.createElement('li'), n = document.createElement('span'), who = document.createElement('b'), p = document.createElement('span'); n.textContent = top.findIndex((y) => y.points === x.points) + 1; who.textContent = x.initials; p.textContent = tab && daily ? `${x.points} ${x.points === 1 ? 'day' : 'days'}` : x.points.toLocaleString('en-GB'); if (mine && x.tag === mine) { li.className = 'me'; who.textContent += ' (you)'; } li.append(n, who, p); return li; }));
+      msg.textContent = done || (top.length ? '' : 'No scores yet. Yours could be the first.');
+    } catch { if (v === version) msg.textContent = done || 'The scoreboard can’t be reached right now. The game still works.'; }
+  }
+  function today() { const d = new Date(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 864e5) + 1; }
+
+  btn.onclick = () => { dialog.showModal(); show(); }; q('#close').onclick = () => dialog.close(); dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
+  q('#a').onclick = () => { tab = 0; show(); }; q('#b').onclick = () => { tab = 1; show(); };
+  for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup']) host.addEventListener(t, (e) => e.stopPropagation()); // typing initials mustn't play the game
+  form.onsubmit = async (e) => {
+    e.preventDefault(); const initials = q('input').value.toUpperCase(), post = { ...run, initials, key: me() }; save('arcade-initials', initials); q('#send').disabled = true;
+    save('arcade-waiting', [...load('arcade-waiting', []), post].slice(-20)); let done;
+    if (daily) save('arcade-day', run.day);
+    try { const r = await call(`/scores/${game}`, post); save('arcade-waiting', load('arcade-waiting', []).filter((x) => x.id !== post.id)); done = r.ok ? 'Posted.' : r.error; } catch { done = NEXT; }
+    run = null; offer(); q('#send').disabled = false; show(done);
+  };
+  if (load('arcade-waiting', []).length) flush().catch(() => {});
+
+  return {
+    begin() { run = null; offer(); btn.hidden = true; return quiet.begin(); },
+    hide() { btn.hidden = true; if (dialog.open) dialog.close(); },
+    show() { btn.hidden = false; run = null; offer(); },
+    end(points, moves, day) {
+      btn.hidden = false; run = points > 0 && !(daily && load('arcade-day') === day) ? { id: crypto.randomUUID(), game, seed, moves: structuredClone(moves), points, ...(daily ? { day } : {}) } : null; offer();
+    },
+  };
 }

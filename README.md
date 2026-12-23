@@ -1,8 +1,11 @@
 # One More Orbit
 
-Fly past planets using gravity and a tiny fuel tank. How far can you get?
+You're circling a planet. Tap to let go and sail to the next one. Every lap after the first pulls you in.
 
-[Open the experiment](https://afox.im/experiments/one-more-orbit/)
+Play it at https://afox.im/experiments/one-more-orbit/
 
-Serve this directory with python3 -m http.server 8000. No build step. Arthur Fox Consulting copies main on release.
-Scores are optional. The game runs independently of the shared leaderboard.
+- One point for each planet, one more if you leave within a lap, and two for each planet you skip.
+- `rules.js` is the whole game without pictures. The scoreboard replays it to check scores.
+- `scene.js` draws it with three.js, and `sound.js` makes the sound.
+
+No build step: serve the folder and open it. Run the tests with `node --test`.

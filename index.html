@@ -1,3 +1,27 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>One More Orbit · Arthur Fox</title><meta name="description" content="Fly past planets using gravity and a tiny fuel tank. How far can you get?"><link rel="stylesheet" href="style.css"></head>
-<body><main class="game"><header><a href="../">← Experiments</a><span>Gravity arcade</span></header>
-<h1>One More Orbit</h1><p>Fly past planets using gravity and a tiny fuel tank. How far can you get?</p><section><div class="row"><span id="status"></span><button class="go" id="start">Start</button></div><canvas id="art" width="1200" height="960" aria-label="One More Orbit game board"></canvas><p id="note" aria-live="polite"></p></section></main><script type="module" src="main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>One More Orbit</title>
+    <meta name="description" content="Tap to let go of a planet and sail to the next one. Every extra lap pulls you in." />
+    <meta name="theme-color" content="#070a1e" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="A small rocket circling a planet"></canvas>
+    <div id="pops" aria-hidden="true"></div>
+    <a class="home" href="../">← Experiments</a>
+    <button id="sound" type="button">Sound on</button>
+    <output id="score">0</output>
+    <p id="hint" role="status"></p>
+    <section id="panel">
+      <h1 id="title">One More Orbit</h1>
+      <p id="text">You’re circling a planet. Let go at the right moment and you’ll sail to the next one. Stay too long and it pulls you in.</p>
+      <button id="go" type="button">Launch</button>
+      <small>Then tap anywhere to let go, or press space.</small>
+    </section>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
