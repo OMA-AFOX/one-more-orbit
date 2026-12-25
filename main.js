@@ -1,6 +1,7 @@
 // One More Orbit: tap to let go of a planet and sail to the next. The rules are in rules.js, the picture in scene.js.
 import { DT, voyage } from './rules.js';
 import { makeScene } from './scene.js';
+import { pausing } from './pause.js';
 import { arcade } from './scores.js';
 import * as sound from './sound.js';
 
@@ -31,16 +32,18 @@ function news() {
   }
 }
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  requestAnimationFrame(frame); // asked for first, so one bad frame can never stop the game
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (pause.on) { world?.draw(s, 0, mode, 0); return; }
   for (acc += dt; acc >= DT; acc -= DT) {
     if (mode === 'title') { s.turned = 0; s.step(false); continue; }
     if (mode !== 'play') { if (s.over === 'lost') { s.x += s.vx * 0.09; s.y += s.vy * 0.09; } continue; }
     const go = tap && !s.flying; tap = false; if (go) taps.push(s.t); s.step(go); if (s.news) news(); if (s.over) { finish(); break; }
     if (!s.flying && s.sink > 0.12) { beep -= DT; if (beep <= 0) { beep = 0.42 - s.sink * 0.3; sound.warn(s.sink); } } else beep = 0;
   }
-  sound.sink(mode === 'over' ? 0.6 : mode === 'play' && !s.flying ? Math.min(1, s.sink) : 0); document.body.classList.toggle('danger', mode === 'play' && !s.flying && s.sink > 0.45);
-  world?.draw(s, dt, mode, s.reached < 5 ? 1 : s.reached < 12 ? 1 - (s.reached - 4) / 9 : 0); requestAnimationFrame(frame);
+  sound.sink(mode === 'over' ? 0.6 : mode === 'play' && !s.flying ? Math.min(1, s.sink || 0) : 0); document.body.classList.toggle('danger', mode === 'play' && !s.flying && s.sink > 0.45);
+  world?.draw(s, dt, mode, s.reached < 5 ? 1 : s.reached < 12 ? 1 - (s.reached - 4) / 9 : 0);
 }
+const pause = pausing({ can: () => mode === 'play', change: () => { tap = false; } });
 requestAnimationFrame(frame);
 
 const press = (e) => { if (mode === 'play' && performance.now() > ready) { e.preventDefault(); if (!s.flying) tap = true; } };

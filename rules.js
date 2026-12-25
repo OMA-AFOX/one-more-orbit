@@ -6,7 +6,7 @@ const randomSource = (seed) => () => { seed = (Math.imul(1664525, seed) + 101390
 
 export function voyage(seed) {
   const rand = randomSource(seed), planets = [{ x: 0, y: 0, r: 1.25, ring: 2.5, moon: null, sway: 0, kind: 0 }];
-  const s = { planets, t: 0, at: 0, angle: -Math.PI / 2, dir: 1, dist: 2.5, turned: 0, flying: false, x: 0, y: -2.5, vx: 0, vy: 0, score: 0, reached: 0, over: null, news: null };
+  const s = { planets, t: 0, at: 0, angle: -Math.PI / 2, dir: 1, dist: 2.5, turned: 0, flying: false, x: 0, y: -2.5, vx: 0, vy: 0, score: 0, reached: 0, over: null, news: null, sink: 0 };
   const grow = () => {
     const i = planets.length, last = planets[i - 1], hard = Math.min(1, i / 40), r = 0.75 + rand() * (0.85 - hard * 0.25);
     const side = rand() * 2 - 1, p = { x: Math.max(-4.4, Math.min(4.4, last.x * 0.35 + side * 4)), y: last.y + 7 + rand() * 1.8 + hard * 1.2, r, ring: r + 1.25 - hard * 0.3, sway: 0, moon: null, kind: Math.floor(rand() * 6) };
